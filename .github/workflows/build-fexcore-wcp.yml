@@ -37,7 +37,7 @@ jobs:
           cd src
           SHORT_HASH="$(git rev-parse --short HEAD)"
           FULL_HASH="$(git rev-parse HEAD)"
-          TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || echo "FEX-2611.1")"
+          TAG="FEX-2611.1"
           VERSION_NAME="${TAG}-${SHORT_HASH}"
 
           echo "UPSTREAM_HASH=${FULL_HASH}" >> "$GITHUB_ENV"
@@ -53,17 +53,9 @@ jobs:
             ca-certificates curl xz-utils jq git \
             build-essential python3 python3-venv python3-pip \
             pkg-config cmake ninja-build zstd dos2unix perl tar unzip \
-            llvm crossbuild-essential-arm64 ccache
-
-      - name: Cache llvm-mingw
-        id: cache-llvm-mingw
-        uses: actions/cache@v4
-        with:
-          path: /opt/llvm-mingw
-          key: llvm-mingw-${{ env.LLVM_MINGW_TAG }}
+            llvm crossbuild-essential-arm64
 
       - name: Setup llvm-mingw toolchain
-        if: steps.cache-llvm-mingw.outputs.cache-hit != 'true'
         run: |
           TOOLCHAIN_DIR="/opt/llvm-mingw"
           wget -q \
@@ -78,26 +70,8 @@ jobs:
       - name: Set PATH
         run: echo "/opt/llvm-mingw/bin" >> "$GITHUB_PATH"
 
-      - name: Setup ccache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-fexcore-${{ env.UPSTREAM_HASH }}
-          restore-keys: |
-            ccache-fexcore-
-
-      - name: Configure ccache
-        run: |
-          mkdir -p .ccache
-          echo "CCACHE_DIR=$PWD/.ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_COMPRESS=1" >> "$GITHUB_ENV"
-          echo "CCACHE_MAXSIZE=500M" >> "$GITHUB_ENV"
-
       - name: Build FEXCore ARM64EC and WOW64 DLLs
         run: bash scripts/build-fexcore.sh src build-output
-
-      - name: Show ccache stats
-        run: ccache -s || true
 
       - name: Package WCP
         env:
@@ -131,7 +105,7 @@ jobs:
           files: dist/*.wcp
           name: FEXCore 2611.1 (${{ env.SHORT_HASH }})
           body: |
-            Custom Winlator Bionic FEXCore package built from the pinned upstream FEX-2611.1 source tag.
+            Automated Winlator Bionic FEXCore package built from the pinned upstream FEX-2611.1 source tag.
 
             - Upstream source: https://github.com/FEX-Emu/FEX/tree/FEX-2611.1
             - Upstream commit: https://github.com/FEX-Emu/FEX/commit/${{ env.UPSTREAM_HASH }}
@@ -140,8 +114,6 @@ jobs:
             Install only after backing up the existing FEXCore component.
 
       - name: Update contents.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/${WCP_NAME}"
 
